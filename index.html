@@ -4,115 +4,80 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Project 77 — แผนที่พื้นฐาน</title>
+<title>Project 77 — ประเทศไทย 77 จังหวัด</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<style>
-body{margin:0;font:16px system-ui,"Noto Sans Thai",sans-serif;color:#28483e;background:#f5f0e6}
-header{padding:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-#map{height:72vh;height:72dvh}
-button,select{font:inherit;min-height:44px;padding:8px 12px;border:1px solid #82977a;border-radius:8px;background:#fff;color:inherit}
-#status,#tilewarn,footer{padding:10px;font-size:13px}
-#tilewarn{background:#fff3cd;color:#5c4400}
-#explore{padding:16px}
-#list{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.dlabel{background:none;border:0;box-shadow:none;padding:0;font-weight:600;font-size:12px;color:#28483e;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff}
-.dlabel:before{display:none}
-footer a{color:#1d5c8a}
-</style>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header><strong>PROJECT 77</strong><button id="mapBtn">แผนที่</button><button id="exploreBtn">สำรวจ</button><select id="district" aria-label="เลือกอำเภอ"><option value="">ทุกอำเภอ</option></select></header>
-<div id="status" role="status">กำลังโหลดข้อมูลจริง…</div>
-<div id="tilewarn" role="alert" hidden>แผนที่พื้นฐาน (ถนนและป้ายชื่อ) โหลดไม่สำเร็จ — ขอบเขตอำเภอยังแสดงได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</div>
-<main id="map"></main>
-<section id="explore" hidden><h2 id="exploreTitle"></h2><div id="list"></div></section>
+<header class="top">
+  <strong>PROJECT 77</strong>
+  <span class="ver">Thailand Foundation v0.2</span>
+  <button id="mapBtn" type="button" aria-pressed="true">แผนที่</button>
+  <button id="exploreBtn" type="button" aria-pressed="false">สำรวจ</button>
+</header>
+
+<div class="layout">
+  <section class="panel-top" aria-label="ค้นหาและพื้นที่ที่เลือก">
+    <label for="q">ค้นหาจังหวัด (ไทย / English)</label>
+    <div class="combo">
+      <input id="q" type="search" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-describedby="searchMsg" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="เช่น เพชรบูรณ์ หรือ Phetchabun" disabled>
+      <ul id="results" role="listbox" aria-label="ผลการค้นหา" hidden></ul>
+    </div>
+    <div id="searchMsg" class="sr" role="status"></div>
+    <div class="selbar">
+      <span id="selText">ภาพรวมทั้งประเทศ</span>
+      <button id="resetBtn" type="button">ดูทั้งประเทศ</button>
+    </div>
+  </section>
+
+  <main class="stage">
+    <div id="map" role="region" aria-label="แผนที่ประเทศไทย"></div>
+    <section id="explore" hidden aria-label="สำรวจรายการพื้นที่">
+      <h2 id="exploreTitle" tabindex="-1"></h2>
+      <div id="exploreBody"></div>
+    </section>
+  </main>
+
+  <section class="panel-rest" aria-label="ตัวเลือกและสถานะ">
+    <label for="provSel">จังหวัด</label>
+    <select id="provSel" disabled><option value="">ทั้งประเทศ (ยังไม่เลือกจังหวัด)</option></select>
+    <label for="distSel" id="distLabel">อำเภอ</label>
+    <select id="distSel" disabled><option value="">เลือกจังหวัดก่อน</option></select>
+
+    <fieldset class="od">
+      <legend>ต้นทาง / ปลายทาง (ระดับจังหวัด)</legend>
+      <p class="msg info" id="odNote">เลือกได้เฉพาะระดับจังหวัด <strong>ยังไม่มีการคำนวณเส้นทาง</strong> และยังไม่ใช้ GPS</p>
+      <label for="originSel">ต้นทาง</label>
+      <select id="originSel" disabled><option value="">ยังไม่ได้เลือก</option></select>
+      <label for="destSel">ปลายทาง</label>
+      <select id="destSel" disabled><option value="">ยังไม่ได้เลือก</option></select>
+      <div class="row">
+        <button id="setOrigin" type="button" disabled>ตั้งจังหวัดที่เลือกเป็นต้นทาง</button>
+        <button id="setDest" type="button" disabled>ตั้งจังหวัดที่เลือกเป็นปลายทาง</button>
+        <button id="swapOd" type="button" disabled>สลับต้นทาง/ปลายทาง</button>
+        <button id="clearOd" type="button" disabled>ล้างต้นทาง/ปลายทาง</button>
+      </div>
+      <p id="odSummary" class="msg info" role="status">ต้นทาง: — • ปลายทาง: —</p>
+    </fieldset>
+
+    <label class="chk"><input id="showProvLabels" type="checkbox"> แสดงชื่อจังหวัดทุกระดับซูม (ค่าเริ่มต้น: แสดงเมื่อซูมเข้า)</label>
+
+    <div id="statusBoundary" class="msg info" role="status">ขอบเขต: กำลังโหลดข้อมูลจังหวัด…</div>
+    <div id="statusTiles" class="msg info" role="status">แผนที่พื้นฐาน: กำลังโหลด…</div>
+    <button id="retryBoundary" type="button" hidden>ลองโหลดข้อมูลขอบเขตใหม่</button>
+    <button id="retryTiles" type="button" hidden>ลองโหลดแผนที่พื้นฐานใหม่</button>
+    <div id="announce" class="sr" role="status" aria-live="polite"></div>
+  </section>
+</div>
+
 <footer>
-ขอบเขตอำเภอ: <a href="https://github.com/GeoThai/boundaries">GeoThai</a> v2026.12.7, from OCHA COD-AB and the Royal Thai Survey Department (2022), <a href="https://creativecommons.org/licenses/by/3.0/igo/">CC BY 3.0 IGO</a> — แก้ไขโดย GeoThai: เปลี่ยนรหัสเป็นรหัส DOPA, ลดความละเอียดของเส้นเหลือ 5%; แก้ไขโดย Project 77: คัดเฉพาะจังหวัดที่เลือก.
-รหัสและชื่ออำเภอ: <a href="https://github.com/GeoThai/data">GeoThai/data</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+ขอบเขตจังหวัดและอำเภอ: <a href="https://github.com/GeoThai/boundaries">GeoThai</a> v2026.12.7, from OCHA COD-AB and the Royal Thai Survey Department (2022), <a href="https://creativecommons.org/licenses/by/3.0/igo/">CC BY 3.0 IGO</a> — แก้ไขโดย GeoThai: เปลี่ยนรหัสเป็นรหัส DOPA, ลดความละเอียดของเส้นเหลือ 5%, รวมรูปร่างอำเภอและจังหวัดจากชั้นตำบล; แก้ไขโดย Project 77: แยกไฟล์ตามจังหวัดและบีบอัดรูปแบบ JSON เท่านั้น (ไม่แก้รูปร่างหรือคุณสมบัติ).
+รหัสและชื่อ: <a href="https://github.com/GeoThai/data">GeoThai/data</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
 แผนที่พื้นฐาน: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
-ไม่ใช่ข้อมูลนำทางหรือรับรองความปลอดภัย
+ขอบเขตถูกลดความละเอียดเพื่อแสดงผล ไม่ใช่ข้อมูลรังวัดหรือขอบเขตทางกฎหมาย ไม่ใช่ข้อมูลนำทางหรือรับรองความปลอดภัย
 </footer>
+<noscript><p class="msg error">ต้องเปิดใช้งาน JavaScript เพื่อแสดงแผนที่</p></noscript>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script>
-/* ---- Config: add a province by adding one entry (district codes come from GeoThai DOPA codes) ---- */
-const DATA_TAG='v2026.12.7';
-const REMOTE_DISTRICTS='https://cdn.jsdelivr.net/gh/GeoThai/boundaries@'+DATA_TAG+'/districts.geojson';
-const THAILAND_BBOX=[97,5,106,21]; // lon/lat sanity bounds only
-const PROVINCES={
-  '67':{nameTh:'เพชรบูรณ์',center:[16.3,101.1],zoom:8,
-        localFile:'data/districts-67.geojson',
-        codes:['6701','6702','6703','6704','6705','6706','6707','6708','6709','6710','6711']}
-};
-const ACTIVE='67', P=PROVINCES[ACTIVE];
-const colors=['#8da88b','#e4b987','#a6b9d2','#d4a4a4','#b8b18a','#a3c9bd','#c1a9d4','#d9ca8b','#9eb8a0','#d7b0ca','#a9c6d5'];
-
-const $=id=>document.getElementById(id);
-let map,layer,byCode=new Map();
-document.title='Project 77 — '+P.nameTh; $('exploreTitle').textContent=P.nameTh;
-
-function showMap(){$('map').hidden=false;$('explore').hidden=true;map?.invalidateSize();}
-$('mapBtn').onclick=showMap;
-$('exploreBtn').onclick=()=>{$('map').hidden=true;$('explore').hidden=false;};
-function select(code){
-  showMap(); $('district').value=code; map.closePopup();
-  const item=byCode.get(code);
-  if(item){map.fitBounds(item.getBounds(),{padding:[20,20]});item.openPopup();}
-  else if(layer)map.fitBounds(layer.getBounds());
-}
-$('district').onchange=e=>select(e.target.value);
-
-function flat(c,out){if(typeof c[0]==='number')out.push(c);else c.forEach(x=>flat(x,out));return out;}
-function validate(features){
-  const codes=features.map(f=>String(f.properties.code)).sort();
-  if(JSON.stringify(codes)!==JSON.stringify(P.codes))throw Error('รหัสอำเภอไม่ครบ/ไม่ตรง ('+codes.length+' จาก '+P.codes.length+')');
-  for(const f of features){
-    const g=f.geometry;
-    if(!g||!['Polygon','MultiPolygon'].includes(g.type))throw Error('ชนิดรูปร่างไม่ถูกต้อง: '+f.properties.code);
-    const pts=flat(g.coordinates,[]);
-    if(pts.length<4)throw Error('รูปร่างว่าง/สั้นเกินไป: '+f.properties.code);
-    if(pts.some(([x,y])=>x<THAILAND_BBOX[0]||x>THAILAND_BBOX[2]||y<THAILAND_BBOX[1]||y>THAILAND_BBOX[3]))throw Error('พิกัดอยู่นอกประเทศไทย: '+f.properties.code);
-  }
-}
-async function loadFeatures(){
-  const sources=[[P.localFile,'ไฟล์ในโปรเจกต์'],[REMOTE_DISTRICTS,'CDN (pinned '+DATA_TAG+')']], problems=[];
-  for(const [url,label] of sources){
-    try{
-      const res=await fetch(url); if(!res.ok)throw Error('HTTP '+res.status);
-      const data=await res.json();
-      const features=data.features.filter(f=>String(f.properties.province_code)===ACTIVE);
-      validate(features);
-      features.sort((a,b)=>String(a.properties.code).localeCompare(String(b.properties.code)));
-      return {features,label};
-    }catch(e){problems.push(label+': '+e.message);}
-  }
-  throw Error(problems.join(' | '));
-}
-function watchTiles(tl){
-  let ok=0,bad=0;
-  tl.on('tileload',()=>ok++); tl.on('tileerror',()=>bad++);
-  tl.on('load',()=>{$('tilewarn').hidden=!(bad>0&&ok===0);});
-}
-async function init(){
-  if(!window.L)throw Error('โหลด Leaflet ไม่สำเร็จ');
-  map=L.map('map').setView(P.center,P.zoom);
-  const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
-  watchTiles(tl);
-  const {features,label}=await loadFeatures();
-  layer=L.geoJSON(features,{
-    style:f=>({color:'#28483e',weight:1.5,fillColor:colors[P.codes.indexOf(String(f.properties.code))%colors.length],fillOpacity:.35}),
-    onEachFeature:(f,l)=>{
-      const p=f.properties,c=String(p.code);
-      const label=document.createElement('span');label.textContent=p.name_th;
-      l.bindPopup(label);
-      l.bindTooltip(p.name_th,{permanent:true,direction:'center',className:'dlabel'});
-      byCode.set(c,l);
-      const opt=document.createElement('option');opt.value=c;opt.textContent=p.name_th;$('district').append(opt);
-      const b=document.createElement('button');b.textContent=p.name_th;b.onclick=()=>select(c);$('list').append(b);
-    }}).addTo(map);
-  map.fitBounds(layer.getBounds());
-  $('status').textContent='โหลดขอบเขตครบ '+features.length+' อำเภอ • ที่มา: '+label;
-}
-init().catch(e=>{$('status').textContent='ยังโหลดข้อมูลไม่สำเร็จ: '+e.message+' — ตรวจสอบอินเทอร์เน็ตแล้วเปิดใหม่';});
-</script>
+<script src="js/app.js"></script>
 </body>
 </html>
